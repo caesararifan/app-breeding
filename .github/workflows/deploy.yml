@@ -6,10 +6,46 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull latest code on server
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build Frontend Customer
+        working-directory: frontend/customer
+        env:
+          VITE_APP_BASE_URL_PRODUCTION: https://breeding-api.nusaqu.id/api/v1
+        run: |
+          npm ci
+          npm run build
+          tar -czf ../../customer-dist.tar.gz -C dist .
+
+      - name: Build Frontend Admin
+        working-directory: frontend/admin
+        env:
+          VITE_APP_BASE_URL_PRODUCTION: https://breeding-api.nusaqu.id/api/v1
+        run: |
+          npm ci
+          npm run build
+          tar -czf ../../admin-dist.tar.gz -C dist .
+
+      - name: Upload Frontend Builds to Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          port: ${{ secrets.SSH_PORT }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "customer-dist.tar.gz,admin-dist.tar.gz"
+          target: "/home/u8917383/tmp_deploy"
+
+      - name: Deploy Frontend & Backend to cPanel
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -17,5 +53,27 @@ jobs:
           port: ${{ secrets.SSH_PORT }}
           key: ${{ secrets.SSH_KEY }}
           script: |
-            cd ~/public_html/app.breeding.nusaqu.id
+            set -e
+
+            # 1. Tarik kode terbaru ke folder privat repositories
+            cd /home/u8917383/repositories/app-breeding
             git pull origin main
+
+            # 2. Deploy Frontend Admin -> breeding.nusaqu.id
+            find /home/u8917383/public_html/breeding.nusaqu.id -mindepth 1 ! -name '.well-known' ! -name '.htaccess' -delete
+            tar -xzf /home/u8917383/tmp_deploy/admin-dist.tar.gz -C /home/u8917383/public_html/breeding.nusaqu.id
+
+            # 3. Deploy Frontend Customer -> mitra.breeding.nusaqu.id
+            find /home/u8917383/public_html/mitra.breeding.nusaqu.id -mindepth 1 ! -name '.well-known' ! -name '.htaccess' -delete
+            tar -xzf /home/u8917383/tmp_deploy/customer-dist.tar.gz -C /home/u8917383/public_html/mitra.breeding.nusaqu.id
+
+            # 4. Sinkronkan Backend Laravel -> breeding-api.nusaqu.id & refresh cache
+            rsync -a --delete --exclude='.env' --exclude='.htaccess' --exclude='storage/' --exclude='.well-known/' /home/u8917383/repositories/app-breeding/backend/ /home/u8917383/public_html/breeding-api.nusaqu.id/
+            cd /home/u8917383/public_html/breeding-api.nusaqu.id
+            php artisan migrate --force
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+
+            # 5. Bersihkan file arsip sementara
+            rm -rf /home/u8917383/tmp_deploy/*.tar.gz
