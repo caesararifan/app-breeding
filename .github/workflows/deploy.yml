@@ -67,13 +67,22 @@ jobs:
             find /home/u8917383/public_html/mitra.breeding.nusaqu.id -mindepth 1 ! -name '.well-known' ! -name '.htaccess' -delete
             tar -xzf /home/u8917383/tmp_deploy/customer-dist.tar.gz -C /home/u8917383/public_html/mitra.breeding.nusaqu.id
 
-            # 4. Sinkronkan Backend Laravel -> breeding-api.nusaqu.id & refresh cache
-            rsync -a --delete --exclude='.env' --exclude='.htaccess' --exclude='storage/' --exclude='.well-known/' /home/u8917383/repositories/app-breeding/backend/ /home/u8917383/public_html/breeding-api.nusaqu.id/
+            # 4. Sinkronkan Backend Laravel -> breeding-api.nusaqu.id
+            rsync -a --delete \
+              --exclude='.env' \
+              --exclude='.htaccess' \
+              --exclude='.git/' \
+              --exclude='vendor/' \
+              --exclude='storage/' \
+              --exclude='.well-known/' \
+              /home/u8917383/repositories/app-breeding/backend/ /home/u8917383/public_html/breeding-api.nusaqu.id/
+
             cd /home/u8917383/public_html/breeding-api.nusaqu.id
-            php artisan migrate --force
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
+            chmod -R 775 storage bootstrap/cache
+            /usr/local/bin/ea-php82 artisan migrate --force
+            /usr/local/bin/ea-php82 artisan config:cache
+            /usr/local/bin/ea-php82 artisan view:cache
+            /usr/local/bin/ea-php82 artisan route:cache || /usr/local/bin/ea-php82 artisan route:clear
 
             # 5. Bersihkan file arsip sementara
             rm -rf /home/u8917383/tmp_deploy/*.tar.gz
