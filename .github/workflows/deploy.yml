@@ -79,10 +79,10 @@ jobs:
 
             cd /home/u8917383/public_html/breeding-api.nusaqu.id
             chmod -R 775 storage bootstrap/cache
-            /usr/local/bin/ea-php82 artisan migrate --force
-            /usr/local/bin/ea-php82 artisan config:cache
-            /usr/local/bin/ea-php82 artisan view:cache
-            /usr/local/bin/ea-php82 artisan route:cache || /usr/local/bin/ea-php82 artisan route:clear
+            /opt/alt/php82/usr/bin/php artisan migrate --force
+            /opt/alt/php82/usr/bin/php artisan config:cache
+            /opt/alt/php82/usr/bin/php artisan view:cache
+            /opt/alt/php82/usr/bin/php artisan route:cache || /opt/alt/php82/usr/bin/php artisan route:clear
 
             # 5. Bersihkan file arsip sementara
             rm -rf /home/u8917383/tmp_deploy/*.tar.gz
