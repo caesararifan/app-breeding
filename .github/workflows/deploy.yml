@@ -35,24 +35,24 @@ jobs:
           npm run build
           tar -czf ../../admin-dist.tar.gz -C dist .
 
-      - name: Upload Frontend Builds to Server
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          port: ${{ secrets.SSH_PORT }}
-          key: ${{ secrets.SSH_KEY }}
-          source: "customer-dist.tar.gz,admin-dist.tar.gz"
-          target: "/home/u8917383/tmp_deploy"
+      - name: Upload & Deploy to cPanel via Native SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
 
-      - name: Deploy Frontend & Backend to cPanel
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          port: ${{ secrets.SSH_PORT }}
-          key: ${{ secrets.SSH_KEY }}
-          script: |
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" -o StrictHostKeyChecking=no \
+            customer-dist.tar.gz admin-dist.tar.gz \
+            "$SSH_USER@$SSH_HOST:/home/u8917383/tmp_deploy/"
+
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o StrictHostKeyChecking=no \
+            "$SSH_USER@$SSH_HOST" 'bash -s' << 'ENDSSH'
             set -e
 
             # 1. Tarik kode terbaru ke folder privat repositories
@@ -86,3 +86,4 @@ jobs:
 
             # 5. Bersihkan file arsip sementara
             rm -rf /home/u8917383/tmp_deploy/*.tar.gz
+          ENDSSH
